@@ -1,0 +1,19 @@
+{
+  "name": "vercel-prontuario-web3",
+  "version": "1.0.0",
+  "description": "API de Prontuario Medico utilizando Web3 (Testnet Hoodi) e Vercel",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "ethers": "^6.12.0"
+  },
+  "keywords": [
+    "web3",
+    "ethereum",
+    "vercel"
+  ],
+  "author": "",
+  "license": "ISC"
+}

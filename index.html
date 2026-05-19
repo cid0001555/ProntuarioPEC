@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Médico - DApp Web3</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.12.0/ethers.umd.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #004d80;
+            --bg-color: #f0f4f8;
+            --text-color: #333;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 1.2rem 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+        .container {
+            max-width: 900px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 1rem;
+            text-align: center;
+            background: #e2e8f0;
+            color: #555;
+            cursor: pointer;
+            border-radius: 8px 8px 0 0;
+            font-weight: bold;
+            border: none;
+        }
+        .tab-btn.active {
+            background: var(--primary-color);
+            color: white;
+        }
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 0 8px 8px 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .paciente-item {
+            border: 1px solid #ddd;
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            background: #fafafa;
+        }
+        .form-group {
+            margin-bottom: 1.2rem;
+        }
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 0.8rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #003355;
+        }
+        .danger-btn { background-color: #dc3545; }
+        .danger-btn:hover { background-color: #a71d2a; }
+        .warning-btn { background-color: #ffc107; color: black; }
+        .warning-btn:hover { background-color: #e0a800; }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Painel Médico - Web3</h1>
+    <button id="btn-connect" onclick="conectarMetaMask()">Conectar MetaMask</button>
+</header>
+
+<div class="container">
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('lista')">Lista de Pacientes</button>
+        <button class="tab-btn" onclick="switchTab('cadastro')">Adicionar Novo</button>
+    </div>
+
+    <div id="tab-lista" class="card">
+        <h2 style="margin-top:0; color:var(--primary-color);">Pacientes Registrados</h2>
+        <div id="lista-container">Conecte o MetaMask para carregar os prontuários...</div>
+    </div>
+
+    <div id="tab-cadastro" class="card hidden">
+        <h2 style="margin-top:0; color:var(--primary-color);">Cadastrar Paciente</h2>
+        <div class="form-group">
+            <label for="reg-nome">Nome Completo</label>
+            <input type="text" id="reg-nome" placeholder="Ex: Maria da Silva">
+        </div>
+        <div class="form-group">
+            <label for="reg-historico">Histórico / Prontuário Inicial</label>
+            <textarea id="reg-historico" rows="4" placeholder="Ex: Paciente sem alergias conhecidas."></textarea>
+        </div>
+        <button onclick="adicionarPaciente()" id="btn-adicionar">Adicionar Paciente</button>
+    </div>
+</div>
+
+<script>
+    const CONTRACT_ADDRESS = "0xfF11281819CCDf7F88649fEa9231769d2c072d36"; 
+    
+    const ABI = [
+        "function adicionar(string _nome, string _historico) public",
+        "function atualizar(uint256 _id, string _novoNome, string _novoHistorico) public",
+        "function remover(uint256 _id) public",
+        "function listarTodos() public view returns (tuple(uint256 id, string nome, string historico, bool existe)[])"
+    ];
+
+    let provider, signer, contrato;
+
+    function switchTab(tabId) {
+        document.getElementById('tab-lista').classList.add('hidden');
+        document.getElementById('tab-cadastro').classList.add('hidden');
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        
+        if(tabId === 'lista') {
+            document.getElementById('tab-lista').classList.remove('hidden');
+            document.querySelectorAll('.tab-btn')[0].classList.add('active');
+            carregarPacientes(); // recarrega a lista
+        } else {
+            document.getElementById('tab-cadastro').classList.remove('hidden');
+            document.querySelectorAll('.tab-btn')[1].classList.add('active');
+        }
+    }
+
+    async function conectarMetaMask() {
+        if (!window.ethereum) return alert("Por favor, instale a extensão do MetaMask!");
+        
+        if (CONTRACT_ADDRESS === "0xCOLE_SEU_NOVO_ENDERECO_AQUI" || CONTRACT_ADDRESS.length !== 42) {
+            alert("ERRO: Você esqueceu de colocar o endereço real do contrato no arquivo index.html!\n\nSubstitua o valor de CONTRACT_ADDRESS pelo endereço gerado no Remix.");
+            return;
+        }
+        
+        try {
+            await window.ethereum.request({ method: 'eth_requestAccounts' });
+            provider = new ethers.BrowserProvider(window.ethereum);
+            signer = await provider.getSigner();
+            contrato = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+            
+            document.getElementById('btn-connect').textContent = "Conectado";
+            document.getElementById('btn-connect').disabled = true;
+            
+            carregarPacientes();
+        } catch (err) {
+            console.error(err);
+            alert("Falha ao conectar com o MetaMask.");
+        }
+    }
+
+    async function carregarPacientes() {
+        if (!contrato) return;
+        
+        const container = document.getElementById('lista-container');
+        container.innerHTML = "Lendo a blockchain... aguarde.";
+        
+        try {
+            const pacientes = await contrato.listarTodos();
+            container.innerHTML = '';
+
+            if(pacientes.length === 0) {
+                container.innerHTML = "Nenhum prontuário registrado no sistema.";
+                return;
+            }
+
+            pacientes.forEach(p => {
+                container.innerHTML += `
+                <div class="paciente-item">
+                    <h3>#${p.id.toString()}</h3>
+                    <div class="form-group">
+                        <label>Nome do Paciente</label>
+                        <input type="text" id="nome-${p.id}" value="${p.nome}">
+                    </div>
+                    <div class="form-group">
+                        <label>Evolução (Histórico)</label>
+                        <textarea id="hist-${p.id}" rows="3">${p.historico}</textarea>
+                    </div>
+                    <button class="warning-btn" onclick="atualizarPaciente(${p.id})">Salvar Alteração</button>
+                    <button class="danger-btn" onclick="removerPaciente(${p.id})" style="float: right;">Remover</button>
+                </div>`;
+            });
+        } catch (err) {
+            console.error(err);
+            const detalhes = err.reason || err.message || "Erro desconhecido";
+            container.innerHTML = `<span style="color:red; font-weight:bold;">Falha na leitura: ${detalhes}</span><br><br>Certifique-se de que:<br>1. Você fez um NOVO deploy no Remix.<br>2. Colou o NOVO endereço em <code>CONTRACT_ADDRESS</code> no index.html.<br>3. O MetaMask está na rede Hoodi.`;
+        }
+    }
+
+    async function adicionarPaciente() {
+        if(!contrato) return alert("Conecte a carteira primeiro!");
+        const nome = document.getElementById('reg-nome').value.trim();
+        const historico = document.getElementById('reg-historico').value.trim();
+
+        if(!nome || !historico) return alert("Preencha todos os campos!");
+
+        try {
+            const tx = await contrato.adicionar(nome, historico);
+            alert("Assinatura enviada! Aguarde a confirmação do bloco...");
+            await tx.wait();
+            alert("Paciente registrado com sucesso na Web3!");
+            document.getElementById('reg-nome').value = '';
+            document.getElementById('reg-historico').value = '';
+            switchTab('lista');
+        } catch(err) {
+            console.error(err);
+            const motivo = err.reason || err.message || "Erro desconhecido";
+            alert("Falha na transação:\n\n" + motivo);
+        }
+    }
+
+    async function atualizarPaciente(id) {
+        const novoNome = document.getElementById(`nome-${id}`).value.trim();
+        const novoHistorico = document.getElementById(`hist-${id}`).value.trim();
+        
+        if(!novoNome || !novoHistorico) return alert("Preencha todos os campos para atualizar!");
+        
+        try {
+            const tx = await contrato.atualizar(id, novoNome, novoHistorico);
+            alert("Enviando atualização...");
+            await tx.wait();
+            alert("Prontuário atualizado!");
+            carregarPacientes();
+        } catch(err) {
+            console.error(err);
+            const motivo = err.reason || err.message || "Erro desconhecido";
+            alert("Erro ao atualizar:\n\n" + motivo);
+        }
+    }
+
+    async function removerPaciente(id) {
+        if(!confirm("Atenção: Tem certeza que deseja remover os dados deste paciente?")) return;
+        try {
+            const tx = await contrato.remover(id);
+            alert("Removendo paciente da blockchain...");
+            await tx.wait();
+            alert("Prontuário apagado.");
+            carregarPacientes();
+        } catch(err) {
+            console.error(err);
+            const motivo = err.reason || err.message || "Erro desconhecido";
+            alert("Erro ao remover:\n\n" + motivo);
+        }
+    }
+</script>
+</body>
+</html>
