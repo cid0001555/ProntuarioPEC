@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel Médico - DApp Web3</title>
+    <title>PEC Web3 - Prontuário Eletrônico</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.12.0/ethers.umd.min.js"></script>
     <style>
         :root {
-            --primary-color: #004d80;
-            --bg-color: #f0f4f8;
+            --primary-color: #005b9f; /* Azul institucional PEC */
+            --secondary-color: #008c4a; /* Verde SUS */
+            --bg-color: #f4f7f6;
             --text-color: #333;
         }
         body {
@@ -21,6 +22,7 @@
         header {
             background-color: var(--primary-color);
             color: white;
+            border-bottom: 4px solid var(--secondary-color);
             padding: 1.2rem 2rem;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
             display: flex;
@@ -106,51 +108,230 @@
         .hidden {
             display: none;
         }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+        }
+        .system-card {
+            background: white;
+            padding: 2rem 1rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border-top: 4px solid var(--secondary-color);
+        }
+        .system-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+        .system-card h3 {
+            margin-top: 0;
+            color: var(--primary-color);
+        }
+        .btn-back {
+            background-color: #6c757d;
+            margin-bottom: 1.5rem;
+        }
+        .btn-back:hover {
+            background-color: #5a6268;
+        }
     </style>
 </head>
 <body>
 
 <header>
-    <h1>Painel Médico - Web3</h1>
+    <h1>Prontuário Eletrônico do Cidadão (PEC) - Web3</h1>
     <button id="btn-connect" onclick="conectarMetaMask()">Conectar MetaMask</button>
 </header>
 
-<div class="container">
+<div id="dashboard-view" class="container">
+    <!-- Barra de Pesquisa Global -->
+    <div class="card" style="margin-bottom: 2rem; border-top: 4px solid var(--primary-color);">
+        <h2 style="margin-top:0; color:var(--primary-color);">Pesquisa Global de Cidadãos</h2>
+        <p style="font-size: 0.9rem; color: #666; margin-top: -10px;">Busque em todos os módulos pelo Nome ou número do Cartão SUS.</p>
+        <div style="display: flex; gap: 1rem;">
+            <input type="text" id="input-pesquisa" placeholder="Ex: Maria da Silva ou 123456789" style="flex: 1;">
+            <select id="filtro-data" style="padding: 0.8rem; border: 1px solid #ccc; border-radius: 4px; font-family: inherit;">
+                <option value="">Ordenar: Padrão</option>
+                <option value="recente">Data: Mais Recentes</option>
+                <option value="antigo">Data: Mais Antigos</option>
+            </select>
+            <button onclick="pesquisarCidadao()">Pesquisar</button>
+        </div>
+        <div id="resultado-pesquisa" style="margin-top: 1.5rem;" class="hidden"></div>
+    </div>
+
+    <h2 style="text-align: center; color: var(--primary-color);">Selecione o Módulo de Atendimento (e-SUS)</h2>
+    <div class="dashboard-grid" id="dashboard-grid">
+        <!-- Injetado via JavaScript -->
+    </div>
+</div>
+
+<div id="system-view" class="container hidden">
+    <button class="btn-back" onclick="voltarDashboard()">&larr; Voltar aos Módulos</button>
+    <h2 id="system-title" style="color:var(--primary-color); margin-top:0;">Módulo</h2>
+
     <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('lista')">Lista de Pacientes</button>
-        <button class="tab-btn" onclick="switchTab('cadastro')">Adicionar Novo</button>
+        <button class="tab-btn active" onclick="switchTab('lista')">Lista de Cidadãos</button>
+        <button class="tab-btn" onclick="switchTab('cadastro')">Adicionar Cidadão</button>
     </div>
 
     <div id="tab-lista" class="card">
-        <h2 style="margin-top:0; color:var(--primary-color);">Pacientes Registrados</h2>
-        <div id="lista-container">Conecte o MetaMask para carregar os prontuários...</div>
+        <h2 style="margin-top:0; color:var(--primary-color);">Cidadãos Registrados</h2>
+        <div id="lista-container">Conecte o MetaMask para carregar os registros do PEC...</div>
     </div>
 
     <div id="tab-cadastro" class="card hidden">
-        <h2 style="margin-top:0; color:var(--primary-color);">Cadastrar Paciente</h2>
+        <h2 style="margin-top:0; color:var(--primary-color);">Cadastrar Cidadão</h2>
         <div class="form-group">
-            <label for="reg-nome">Nome Completo</label>
-            <input type="text" id="reg-nome" placeholder="Ex: Maria da Silva">
+            <label for="reg-nome">Nome do Cidadão (Cartão SUS)</label>
+            <input type="text" id="reg-nome" placeholder="Ex: Maria da Silva (CNS: 123456789)">
         </div>
-        <div class="form-group">
-            <label for="reg-historico">Histórico / Prontuário Inicial</label>
-            <textarea id="reg-historico" rows="4" placeholder="Ex: Paciente sem alergias conhecidas."></textarea>
+        <div id="dynamic-fields-cadastro">
+            <!-- Campos específicos injetados aqui via JS dependendo do módulo escolhido -->
         </div>
-        <button onclick="adicionarPaciente()" id="btn-adicionar">Adicionar Paciente</button>
+        <button onclick="adicionarPaciente()" id="btn-adicionar">Adicionar Cidadão</button>
     </div>
 </div>
 
 <script>
-    const CONTRACT_ADDRESS = "0xfF11281819CCDf7F88649fEa9231769d2c072d36"; 
-    
+    const CONTRACT_ADDRESS = "0xfB63369Bab63f4129051534E2d55D0648acbF547"; // Cole o endereço do novo ProntuarioGeral.sol
+    let currentModuloId = null;
+
+    const modulos = [
+        { 
+            nome: "Recepção", desc: "Acolhimento e Triagem",
+            campos: [
+                { id: "dataRegistro", label: "Data", type: "date" },
+                { id: "motivo", label: "Motivo da Consulta", type: "text" },
+                { id: "pressao", label: "Pressão Arterial (mmHg)", type: "text", placeholder: "Ex: 120/80" },
+                { id: "peso", label: "Peso (kg)", type: "text" }
+            ]
+        },
+        { 
+            nome: "Atendimento Clínico", desc: "Médico e Enfermagem",
+            campos: [
+                { id: "dataRegistro", label: "Data", type: "date" },
+                { id: "sintomas", label: "Queixa / Sintomas (Subjetivo)", type: "textarea" },
+                { id: "exame", label: "Exame Físico (Objetivo)", type: "textarea" },
+                { id: "diagnostico", label: "Diagnóstico (Avaliação)", type: "text" },
+                { id: "conduta", label: "Prescrição / Conduta (Plano)", type: "textarea" }
+            ]
+        },
+        { 
+            nome: "Odontologia", desc: "Saúde Bucal",
+            campos: [
+                { id: "dataRegistro", label: "Data", type: "date" },
+                { id: "dente", label: "Dente / Região", type: "text" },
+                { id: "procedimento", label: "Procedimento Realizado", type: "text" },
+                { id: "materiais", label: "Materiais Utilizados", type: "textarea" }
+            ]
+        },
+        { 
+            nome: "Vacinação", desc: "Sala de Imunização",
+            campos: [
+                { id: "dataRegistro", label: "Data", type: "date" },
+                { id: "vacina", label: "Nome da Vacina", type: "text" },
+                { id: "dose", label: "Dose", type: "text", placeholder: "Ex: 1ª, 2ª, Reforço" },
+                { id: "lote", label: "Lote / Fabricante", type: "text" }
+            ]
+        },
+        { 
+            nome: "Farmácia", desc: "Dispensação de Medicamentos",
+            campos: [
+                { id: "dataRegistro", label: "Data", type: "date" },
+                { id: "medicamento", label: "Medicamento", type: "text" },
+                { id: "quantidade", label: "Quantidade Dispensada", type: "text" },
+                { id: "receita", label: "Receita Retida?", type: "text", placeholder: "Sim / Não" }
+            ]
+        },
+        { 
+            nome: "Exames", desc: "Solicitação e Resultados",
+            campos: [
+                { id: "dataRegistro", label: "Data do Pedido", type: "date" },
+                { id: "exame", label: "Tipo de Exame", type: "text" },
+                { id: "dataColeta", label: "Data da Coleta", type: "date" },
+                { id: "resultado", label: "Resultado / Laudo", type: "textarea" }
+            ]
+        },
+        { 
+            nome: "Procedimentos", desc: "Curativos, Aferição de PA",
+            campos: [
+                { id: "dataRegistro", label: "Data", type: "date" },
+                { id: "procedimento", label: "Tipo de Procedimento", type: "text" },
+                { id: "observacao", label: "Observações", type: "textarea" }
+            ]
+        },
+        { 
+            nome: "Agendamento", desc: "Gestão de Agenda da UBS",
+            campos: [
+                { id: "dataRegistro", label: "Data do Registro", type: "date" },
+                { id: "especialidade", label: "Especialidade", type: "text" },
+                { id: "datahora", label: "Data e Hora do Agendamento", type: "datetime-local" },
+                { id: "status", label: "Status do Agendamento", type: "text" }
+            ]
+        }
+    ];
+
     const ABI = [
-        "function adicionar(string _nome, string _historico) public",
+        "function adicionar(uint256 _moduloId, string _nome, string _historico) public",
         "function atualizar(uint256 _id, string _novoNome, string _novoHistorico) public",
         "function remover(uint256 _id) public",
-        "function listarTodos() public view returns (tuple(uint256 id, string nome, string historico, bool existe)[])"
+        "function listarPorModulo(uint256 _moduloId) public view returns (tuple(uint256 id, uint256 moduloId, string nome, string historico, bool existe)[])"
     ];
 
     let provider, signer, contrato;
+
+    window.onload = () => {
+        const grid = document.getElementById('dashboard-grid');
+        modulos.forEach((mod, index) => {
+            grid.innerHTML += `
+                <div class="system-card" onclick="abrirModulo(${index})">
+                    <h3>${mod.nome}</h3>
+                    <p>${mod.desc}</p>
+                </div>
+            `;
+        });
+    };
+
+    function abrirModulo(index) {
+        const mod = modulos[index];
+        
+        currentModuloId = index;
+        document.getElementById('dashboard-view').classList.add('hidden');
+        document.getElementById('system-view').classList.remove('hidden');
+        document.getElementById('system-title').innerText = "Módulo: " + mod.nome;
+        
+        const dynContainer = document.getElementById('dynamic-fields-cadastro');
+        dynContainer.innerHTML = '';
+        mod.campos.forEach(campo => {
+            const placeholder = campo.placeholder ? `placeholder="${campo.placeholder}"` : '';
+            if (campo.type === 'textarea') {
+                dynContainer.innerHTML += `
+                    <div class="form-group">
+                        <label for="reg-dyn-${campo.id}">${campo.label}</label>
+                        <textarea id="reg-dyn-${campo.id}" rows="3" ${placeholder}></textarea>
+                    </div>`;
+            } else {
+                dynContainer.innerHTML += `
+                    <div class="form-group">
+                        <label for="reg-dyn-${campo.id}">${campo.label}</label>
+                        <input type="${campo.type}" id="reg-dyn-${campo.id}" ${placeholder}>
+                    </div>`;
+            }
+        });
+
+        switchTab('lista');
+    }
+
+    function voltarDashboard() {
+        document.getElementById('system-view').classList.add('hidden');
+        document.getElementById('dashboard-view').classList.remove('hidden');
+        currentModuloId = null; 
+    }
 
     function switchTab(tabId) {
         document.getElementById('tab-lista').classList.add('hidden');
@@ -170,11 +351,6 @@
     async function conectarMetaMask() {
         if (!window.ethereum) return alert("Por favor, instale a extensão do MetaMask!");
         
-        if (CONTRACT_ADDRESS === "0xCOLE_SEU_NOVO_ENDERECO_AQUI" || CONTRACT_ADDRESS.length !== 42) {
-            alert("ERRO: Você esqueceu de colocar o endereço real do contrato no arquivo index.html!\n\nSubstitua o valor de CONTRACT_ADDRESS pelo endereço gerado no Remix.");
-            return;
-        }
-        
         try {
             await window.ethereum.request({ method: 'eth_requestAccounts' });
             provider = new ethers.BrowserProvider(window.ethereum);
@@ -184,7 +360,9 @@
             document.getElementById('btn-connect').textContent = "Conectado";
             document.getElementById('btn-connect').disabled = true;
             
-            carregarPacientes();
+            if (currentModuloId !== null) {
+                carregarPacientes();
+            }
         } catch (err) {
             console.error(err);
             alert("Falha ao conectar com o MetaMask.");
@@ -198,7 +376,7 @@
         container.innerHTML = "Lendo a blockchain... aguarde.";
         
         try {
-            const pacientes = await contrato.listarTodos();
+            const pacientes = await contrato.listarPorModulo(currentModuloId);
             container.innerHTML = '';
 
             if(pacientes.length === 0) {
@@ -207,18 +385,50 @@
             }
 
             pacientes.forEach(p => {
+                let parsedHistorico = {};
+                try {
+                    parsedHistorico = JSON.parse(p.historico);
+                } catch(e) {
+                    parsedHistorico = { antigo: p.historico };
+                }
+
+                const mod = modulos[currentModuloId];
+                let dynamicHtml = '';
+
+                if (parsedHistorico.antigo !== undefined) {
+                    dynamicHtml = `
+                    <div class="form-group">
+                        <label>Registro Antigo (Texto)</label>
+                        <textarea id="hist-antigo-${p.id}" rows="3">${parsedHistorico.antigo}</textarea>
+                    </div>`;
+                } else {
+                    mod.campos.forEach(campo => {
+                        const val = parsedHistorico[campo.id] || '';
+                        if (campo.type === 'textarea') {
+                            dynamicHtml += `
+                            <div class="form-group">
+                                <label>${campo.label}</label>
+                                <textarea id="dyn-${campo.id}-${p.id}" rows="2">${val}</textarea>
+                            </div>`;
+                        } else {
+                            dynamicHtml += `
+                            <div class="form-group">
+                                <label>${campo.label}</label>
+                                <input type="${campo.type}" id="dyn-${campo.id}-${p.id}" value="${val}">
+                            </div>`;
+                        }
+                    });
+                }
+
                 container.innerHTML += `
                 <div class="paciente-item">
                     <h3>#${p.id.toString()}</h3>
                     <div class="form-group">
-                        <label>Nome do Paciente</label>
+                        <label>Nome do Cidadão</label>
                         <input type="text" id="nome-${p.id}" value="${p.nome}">
                     </div>
-                    <div class="form-group">
-                        <label>Evolução (Histórico)</label>
-                        <textarea id="hist-${p.id}" rows="3">${p.historico}</textarea>
-                    </div>
-                    <button class="warning-btn" onclick="atualizarPaciente(${p.id})">Salvar Alteração</button>
+                    ${dynamicHtml}
+                    <button class="warning-btn" onclick="atualizarPaciente(${p.id}, ${parsedHistorico.antigo !== undefined})">Salvar Alteração</button>
                     <button class="danger-btn" onclick="removerPaciente(${p.id})" style="float: right;">Remover</button>
                 </div>`;
             });
@@ -232,17 +442,26 @@
     async function adicionarPaciente() {
         if(!contrato) return alert("Conecte a carteira primeiro!");
         const nome = document.getElementById('reg-nome').value.trim();
-        const historico = document.getElementById('reg-historico').value.trim();
+        
+        const mod = modulos[currentModuloId];
+        let dadosDinamicos = {};
+        mod.campos.forEach(campo => {
+            dadosDinamicos[campo.id] = document.getElementById(`reg-dyn-${campo.id}`).value.trim();
+        });
 
-        if(!nome || !historico) return alert("Preencha todos os campos!");
+        const historicoEmJson = JSON.stringify(dadosDinamicos);
+
+        if(!nome) return alert("Preencha o nome do Cidadão!");
 
         try {
-            const tx = await contrato.adicionar(nome, historico);
+            const tx = await contrato.adicionar(currentModuloId, nome, historicoEmJson);
             alert("Assinatura enviada! Aguarde a confirmação do bloco...");
             await tx.wait();
-            alert("Paciente registrado com sucesso na Web3!");
+            alert("Cidadão registrado com sucesso na Web3!");
             document.getElementById('reg-nome').value = '';
-            document.getElementById('reg-historico').value = '';
+            mod.campos.forEach(campo => {
+                document.getElementById(`reg-dyn-${campo.id}`).value = '';
+            });
             switchTab('lista');
         } catch(err) {
             console.error(err);
@@ -251,14 +470,25 @@
         }
     }
 
-    async function atualizarPaciente(id) {
+    async function atualizarPaciente(id, isAntigo) {
         const novoNome = document.getElementById(`nome-${id}`).value.trim();
-        const novoHistorico = document.getElementById(`hist-${id}`).value.trim();
+        let novoHistoricoStr = "";
+
+        if (isAntigo) {
+            novoHistoricoStr = document.getElementById(`hist-antigo-${id}`).value.trim();
+        } else {
+            const mod = modulos[currentModuloId];
+            let dadosDinamicos = {};
+            mod.campos.forEach(campo => {
+                dadosDinamicos[campo.id] = document.getElementById(`dyn-${campo.id}-${id}`).value.trim();
+            });
+            novoHistoricoStr = JSON.stringify(dadosDinamicos);
+        }
         
-        if(!novoNome || !novoHistorico) return alert("Preencha todos os campos para atualizar!");
+        if(!novoNome) return alert("Preencha o nome para atualizar!");
         
         try {
-            const tx = await contrato.atualizar(id, novoNome, novoHistorico);
+            const tx = await contrato.atualizar(id, novoNome, novoHistoricoStr);
             alert("Enviando atualização...");
             await tx.wait();
             alert("Prontuário atualizado!");
@@ -271,17 +501,121 @@
     }
 
     async function removerPaciente(id) {
-        if(!confirm("Atenção: Tem certeza que deseja remover os dados deste paciente?")) return;
+        if(!confirm("Atenção: Tem certeza que deseja apagar o registro deste cidadão?")) return;
         try {
             const tx = await contrato.remover(id);
-            alert("Removendo paciente da blockchain...");
+            alert("Removendo cidadão da blockchain...");
             await tx.wait();
-            alert("Prontuário apagado.");
+            alert("Registro do cidadão apagado.");
             carregarPacientes();
         } catch(err) {
             console.error(err);
             const motivo = err.reason || err.message || "Erro desconhecido";
             alert("Erro ao remover:\n\n" + motivo);
+        }
+    }
+
+    async function pesquisarCidadao() {
+        if (!contrato) return alert("Por favor, conecte o MetaMask primeiro clicando no botão no topo!");
+
+        const query = document.getElementById('input-pesquisa').value.trim().toLowerCase();
+        if (!query) return alert("Digite um nome ou número de cartão para pesquisar.");
+
+        const ordem = document.getElementById('filtro-data').value;
+
+        const container = document.getElementById('resultado-pesquisa');
+        container.classList.remove('hidden');
+        container.innerHTML = "Consultando a blockchain sequencialmente... aguarde.";
+
+        try {
+            // Realiza a leitura sequencial para evitar bloqueio de "Too Many Requests" (Rate Limit) da RPC
+            let todosPacientes = [];
+            for (let i = 0; i < modulos.length; i++) {
+                const resultados = await contrato.listarPorModulo(i);
+                resultados.forEach(paciente => todosPacientes.push(paciente));
+            }
+
+            // Filtra os pacientes
+            const encontrados = todosPacientes.filter(p => p.nome.toLowerCase().includes(query));
+
+            if (encontrados.length === 0) {
+                container.innerHTML = "<p>Nenhum cidadão encontrado com esse termo.</p>";
+                return;
+            }
+
+            // Prepara os dados, faz o parser do JSON e extrai o Timestamp da data para podermos ordenar
+            let pacientesProcessados = encontrados.map(p => {
+                let parsedHistorico = {};
+                let timestamp = 0;
+                
+                try { 
+                    parsedHistorico = JSON.parse(p.historico); 
+                    if (parsedHistorico.dataRegistro) {
+                        timestamp = new Date(parsedHistorico.dataRegistro).getTime();
+                    }
+                } catch(e) { 
+                    parsedHistorico = { antigo: p.historico }; 
+                }
+                
+                return { original: p, parsedHistorico, timestamp };
+            });
+
+            // Aplica a Ordenação com base no filtro selecionado
+            if (ordem === 'recente') {
+                pacientesProcessados.sort((a, b) => b.timestamp - a.timestamp);
+            } else if (ordem === 'antigo') {
+                pacientesProcessados.sort((a, b) => a.timestamp - b.timestamp);
+            }
+
+            container.innerHTML = `<h3 style="color:var(--primary-color); border-bottom: 1px solid #ddd; padding-bottom: 0.5rem;">Resultados Encontrados (${encontrados.length}):</h3>`;
+
+            pacientesProcessados.forEach(item => {
+                const p = item.original;
+                const parsedHistorico = item.parsedHistorico;
+                // Ethers.js: pega o ID do módulo (se p.moduloId falhar, usa o índice [1] da tupla nativa)
+                const moduloIndex = Number(p.moduloId !== undefined ? p.moduloId : p[1]);
+                const mod = modulos[moduloIndex];
+
+                if (!mod) {
+                    console.warn("Ignorando registro com módulo inválido:", moduloIndex);
+                    return;
+                }
+
+                let detalhesHtml = '';
+                if (parsedHistorico.antigo !== undefined) {
+                    detalhesHtml = `<p><strong>Registro (Texto Antigo):</strong> ${parsedHistorico.antigo}</p>`;
+                } else {
+                    mod.campos.forEach(campo => {
+                        let valorExibir = parsedHistorico[campo.id];
+                        if (valorExibir) {
+                            // Formata campos de data (YYYY-MM-DD) para padrão brasileiro (DD/MM/YYYY) visualmente
+                            if (campo.type === 'date') {
+                                const partes = valorExibir.split('-');
+                                if (partes.length === 3) valorExibir = `${partes[2]}/${partes[1]}/${partes[0]}`;
+                            }
+                            detalhesHtml += `<p><strong>${campo.label}:</strong> ${valorExibir}</p>`;
+                        }
+                    });
+                }
+
+                container.innerHTML += `
+                    <div class="paciente-item" style="border-left: 4px solid var(--secondary-color); background: #f9fbff;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <h4 style="margin: 0; color: var(--primary-color); font-size: 1.1rem;">👤 ${p.nome}</h4>
+                            <span style="background: var(--primary-color); color: white; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold;">
+                                Módulo: ${mod.nome}
+                            </span>
+                        </div>
+                        <div style="margin-top: 1rem; font-size: 0.95rem; color: #444;">${detalhesHtml}</div>
+                        <div style="margin-top: 1rem; text-align: right;">
+                             <button style="padding: 0.4rem 1rem; font-size: 0.85rem;" onclick="abrirModulo(${moduloIndex})">Ir para Módulo</button>
+                        </div>
+                    </div>`;
+            });
+        } catch (err) {
+            console.error(err);
+            const detalhes = err.reason || err.message || "Erro desconhecido";
+            container.innerHTML = `<p style='color:red;'>Erro ao consultar a rede: <b>${detalhes}</b></p><p>Isso geralmente ocorre por instabilidade ou lentidão na rede (Rate Limit). Tente novamente em alguns segundos.</p>`;
         }
     }
 </script>
